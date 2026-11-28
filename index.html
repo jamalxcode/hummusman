@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khubz Chase — a Lebanese maze munch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rakkas&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#2a1d15; --cream:#f4e7cb; --gold:#d9a441; --clay:#c4532f; --cedar:#24533a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background-color:var(--bg);
+    background-image:
+      linear-gradient(45deg, rgba(217,164,65,.07) 25%, transparent 25%, transparent 75%, rgba(217,164,65,.07) 75%),
+      linear-gradient(45deg, rgba(217,164,65,.07) 25%, transparent 25%, transparent 75%, rgba(217,164,65,.07) 75%);
+    background-size:28px 28px; background-position:0 0,14px 14px;
+    color:var(--cream); font-family:Geist,system-ui,sans-serif;
+    min-height:100vh; display:flex; justify-content:center; padding:16px 12px 28px;
+  }
+  .wrap{width:100%; max-width:480px; display:flex; flex-direction:column; gap:12px}
+  header{text-align:center}
+  h1{font-family:Rakkas,serif; font-weight:400; font-size:clamp(30px,8vw,42px); margin:0; line-height:1.05; color:var(--gold)}
+  h1 .ar{display:block; font-size:.55em; color:var(--cream); opacity:.85}
+  header p{margin:6px 0 0; font-size:14px; opacity:.8; text-wrap:balance}
+  .hud{display:flex; justify-content:space-between; align-items:center; gap:8px;
+       background:rgba(0,0,0,.25); border:1px solid rgba(217,164,65,.35); border-radius:10px; padding:8px 12px}
+  .stat{display:flex; flex-direction:column; gap:2px}
+  .stat span{font-size:11px; text-transform:uppercase; letter-spacing:.08em; opacity:.7}
+  .stat strong{font-family:"Geist Mono",ui-monospace,monospace; font-size:18px; color:var(--cream)}
+  .board{position:relative; border-radius:12px; overflow:hidden; border:3px solid var(--gold);
+         box-shadow:0 10px 30px rgba(0,0,0,.45)}
+  canvas#game{display:block; width:100%; height:auto; touch-action:none; background:var(--cream)}
+  .overlay{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+           gap:10px; padding:20px; text-align:center; background:rgba(42,29,21,.86); backdrop-filter:blur(2px)}
+  .overlay[hidden]{display:none}
+  .overlay h2{font-family:Rakkas,serif; font-weight:400; font-size:30px; margin:0; color:var(--gold); text-wrap:balance}
+  .overlay p{margin:0; max-width:32ch; line-height:1.45; font-size:15px; text-wrap:pretty}
+  .overlay ul{list-style:none; padding:0; margin:4px 0; display:flex; flex-direction:column; gap:6px; font-size:14px; text-align:left}
+  .overlay li{display:flex; gap:8px; align-items:center}
+  .btn{font:inherit; font-weight:600; font-size:16px; background:var(--clay); color:var(--cream); border:2px solid var(--gold);
+       border-radius:999px; padding:10px 22px; cursor:pointer}
+  .btn:hover{filter:brightness(1.1)}
+  .btn:focus-visible, .pad button:focus-visible{outline:3px solid var(--cream); outline-offset:2px}
+  .ticker{min-height:44px; display:flex; align-items:center; justify-content:center; text-align:center;
+          font-size:15px; padding:8px 12px; border-radius:10px; background:var(--cedar); border:1px solid rgba(217,164,65,.5)}
+  .pad{display:grid; grid-template-columns:repeat(3,56px); grid-template-rows:repeat(2,56px); gap:8px; justify-content:center}
+  .pad button{background:var(--cedar); color:var(--cream); border:2px solid var(--gold); border-radius:12px; cursor:pointer;
+              display:flex; align-items:center; justify-content:center; touch-action:manipulation}
+  .pad button:active{background:var(--clay)}
+  .pad .up{grid-column:2; grid-row:1}
+  .pad .left{grid-column:1; grid-row:2}
+  .pad .down{grid-column:2; grid-row:2}
+  .pad .right{grid-column:3; grid-row:2}
+  @media (hover:hover) and (pointer:fine){ .pad{display:none} }
+  .legend{display:grid; grid-template-columns:repeat(2,1fr); gap:8px; font-size:13px}
+  .legend div{display:flex; align-items:center; gap:8px; background:rgba(0,0,0,.2); border-radius:8px; padding:6px 8px}
+  .legend canvas{width:32px; height:32px; flex:none}
+  .help{font-size:12px; opacity:.65; text-align:center; margin:0}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>Khubz Chase <span class="ar" lang="ar" dir="rtl">مطاردة الخبز</span></h1>
+    <p>Roll your pita through the souk, munch the olives, and don&apos;t let the hummus turn you into a sandwich.</p>
+  </header>
+
+  <section class="hud" aria-label="Scoreboard">
+    <div class="stat"><span>Score</span><strong id="score">0</strong></div>
+    <div class="stat"><span>Best</span><strong id="best">0</strong></div>
+    <div class="stat"><span>Table</span><strong id="level">1</strong></div>
+    <div class="stat"><span>Pitas</span><canvas id="lives" width="84" height="22" aria-label="Lives" role="img"></canvas></div>
+  </section>
+
+  <div class="board">
+    <canvas id="game" role="img" aria-label="Maze game board. Use arrow keys or WASD to steer the pita."></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="ovTitle">Yalla, roll the pita!</h2>
+      <p id="ovText">Eat every black olive. Grab a falafel and the hummus bowls get scared — that&apos;s your moment to dip.</p>
+      <ul id="ovList">
+        <li><canvas data-icon="olive" width="24" height="24" aria-hidden="true"></canvas> Olive — 10 pts</li>
+        <li><canvas data-icon="falafel" width="24" height="24" aria-hidden="true"></canvas> Falafel — dip power</li>
+        <li><canvas data-icon="bowl0" width="24" height="24" aria-hidden="true"></canvas> Hummus — dip it, or become a sandwich</li>
+      </ul>
+      <button class="btn" id="startBtn" type="button">Yalla, start</button>
+    </div>
+  </div>
+
+  <div class="ticker" id="ticker" aria-live="polite">Arrow keys or WASD to steer. P to pause.</div>
+
+  <div class="pad" aria-label="Direction controls">
+    <button class="up" type="button" data-dir="up" aria-label="Up"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+    <button class="left" type="button" data-dir="left" aria-label="Left"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button class="down" type="button" data-dir="down" aria-label="Down"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <button class="right" type="button" data-dir="right" aria-label="Right"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+  </div>
+
+  <section class="legend" aria-label="The hummus bowls">
+    <div><canvas data-icon="bowl0" width="32" height="32" aria-hidden="true"></canvas><span><strong>Classic</strong> — chases you directly</span></div>
+    <div><canvas data-icon="bowl1" width="32" height="32" aria-hidden="true"></canvas><span><strong>Beetroot</strong> — cuts you off ahead</span></div>
+    <div><canvas data-icon="bowl2" width="32" height="32" aria-hidden="true"></canvas><span><strong>Avocado</strong> — sneaky flanker</span></div>
+    <div><canvas data-icon="bowl3" width="32" height="32" aria-hidden="true"></canvas><span><strong>Harra</strong> — hot-headed, then shy</span></div>
+  </section>
+  <p class="help">Swipe on the board or use the pad on touch screens.</p>
+</main>
+
+<script>
+(() => {
+  const LEFT_HALF = [
+    "##########",
+    "#o...#....",
+    "#.##.#.##.",
+    "#.........",
+    "#.##.####.",
+    "#....#....",
+    "####.#.###",
+    "XXX#.#....",
+    "####.#.##-",
+    "    ...#GG",
+    "####.#.###",
+    "XXX#.#....",
+    "####.#.###",
+    "#........#",
+    "#.##.###.#",
+    "#o.#.....P",
+    "##.#.#.###",
+    "#....#....",
+    "#.######.#",
+    "#.........",
+    "##########",
+  ];
+  const MAP = LEFT_HALF.map(l => l + l.slice(0, 9).split("").reverse().join(""));
+  const COLS = MAP[0].length, ROWS = MAP.length, T = 24, W = COLS * T, H = ROWS * T;
+  const C = { cream:"#f4e7cb", gold:"#d9a441", clay:"#c4532f", cedar:"#24533a", ink:"#2a1d15" };
+
+  const UP = {x:0,y:-1}, DOWN = {x:0,y:1}, LEFT = {x:-1,y:0}, RIGHT = {x:1,y:0};
+  const DIRS = { up:UP, down:DOWN, left:LEFT, right:RIGHT };
+
+  const GHOSTS = [
+    { name:"Classic",  hummus:"#e8cf98", bowl:"#2f6fa8", start:[9,7], release:0,  corner:[COLS-2,-2] },
+    { name:"Beetroot", hummus:"#cf4778", bowl:"#2a8c86", start:[9,9], release:2,  corner:[1,-2] },
+    { name:"Avocado",  hummus:"#9cbf4f", bowl:"#c4532f", start:[8,9], release:5,  corner:[COLS-1,ROWS+1] },
+    { name:"Harra",    hummus:"#e0743a", bowl:"#3d3a48", start:[10,9],release:8,  corner:[0,ROWS+1] },
+  ];
+  const DIP_LINES = [
+    "Dipped straight into the classic hummus. Perfection.",
+    "A big swipe of beetroot hummus. So pink!",
+    "Scooped the avocado hummus. Fresh!",
+    "Dunked in harra hummus. Yislamo, that&apos;s spicy!".replace("&apos;","'"),
+  ];
+  const SCHEDULE = [["scatter",6],["chase",20],["scatter",6],["chase",20],["scatter",5],["chase",Infinity]];
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+
+  const $ = id => document.getElementById(id);
+  const scoreEl = $("score"), bestEl = $("best"), levelEl = $("level"), ticker = $("ticker");
+  const overlay = $("overlay"), ovTitle = $("ovTitle"), ovText = $("ovText"), ovList = $("ovList"), startBtn = $("startBtn");
+  const livesCanvas = $("lives"), lctx = livesCanvas.getContext("2d");
+
+  let best = 0;
+  try { best = +localStorage.getItem("khubz-best") || 0; } catch (e) {}
+  bestEl.textContent = best;
+
+  let state = "title", stateTimer = 0, freeze = 0, t = 0;
+  let score = 0, lives = 3, level = 1;
+  let dots = [], dotsLeft = 0;
+  let player, ghosts = [];
+  let lifeTime = 0, modeIndex = 0, modeTime = 0, frightTimer = 0, frightMax = 6, dipCombo = 0;
+  let popups = [], catcher = null;
+
+  const cell = (c, r) => (r < 0 || r >= ROWS) ? "#" : MAP[r][(c + COLS) % COLS];
+  const wrapC = c => (c + COLS) % COLS;
+  const isOpen = ch => ch === " " || ch === "." || ch === "o" || ch === "P";
+  const isWallish = ch => ch === "#" || ch === "X";
+  const same = (a, b) => a.x === b.x && a.y === b.y;
+  const opposite = (a, b) => a.x === -b.x && a.y === -b.y;
+
+  function say(msg){ ticker.textContent = msg; }
+
+  function resetDots(){
+    dotsLeft = 0;
+    dots = MAP.map(row => row.split("").map(ch => {
+      if (ch === "." || ch === "o") { dotsLeft++; return ch; }
+      return "";
+    }));
+  }
+
+  function resetPositions(){
+    player = { c:9, r:15, dir:LEFT, next:LEFT, prog:0, moving:false };
+    ghosts = GHOSTS.map((g, i) => ({
+      ...g, i, c:g.start[0], r:g.start[1], dir: i === 0 ? LEFT : UP, prog:0,
+      state: i === 0 ? "active" : "house", releaseAt: g.release / Math.min(2, 1 + (level-1)*0.25),
+    }));
+    lifeTime = 0; modeIndex = 0; modeTime = 0; frightTimer = 0; dipCombo = 0; catcher = null;
+  }
+
+  const levelMult = () => Math.min(1.35, 1 + (level - 1) * 0.07);
+  const pos = e => ({ x:(e.c + e.dir.x * e.prog + 0.5) * T, y:(e.r + e.dir.y * e.prog + 0.5) * T });
+
+  /* ---------- player ---------- */
+  const canPlayer = d => isOpen(cell(player.c + d.x, player.r + d.y));
+
+  function eatAt(c, r){
+    const d = dots[r][c];
+    if (!d) return;
+    dots[r][c] = ""; dotsLeft--;
+    if (d === ".") addScore(10);
+    else { addScore(50); startFright(); }
+  }
+
+  function updatePlayer(dt){
+    const p = player;
+    if (p.moving && opposite(p.next, p.dir)) {
+      p.c = wrapC(p.c + p.dir.x); p.r += p.dir.y; p.prog = 1 - p.prog; p.dir = p.next;
+    }
+    if (!p.moving) {
+      if (canPlayer(p.next)) { p.dir = p.next; p.moving = true; } else return;
+    }
+    p.prog += 7.4 * (1 + (level - 1) * 0.04) * dt;
+    while (p.prog >= 1) {
+      p.prog -= 1; p.c = wrapC(p.c + p.dir.x); p.r += p.dir.y;
+      eatAt(p.c, p.r);
+      if (canPlayer(p.next)) p.dir = p.next;
+      else if (!canPlayer(p.dir)) { p.moving = false; p.prog = 0; break; }
+    }
+  }
+
+  /* ---------- hummus bowls ---------- */
+  function ghostCan(g, c, r){
+    const ch = cell(c, r);
+    if (isWallish(ch)) return false;
+    if (ch === "-" || ch === "G") return g.state === "leaving" || g.state === "eaten";
+    return true;
+  }
+
+  function target(g){
+    if (g.state === "leaving" || g.state === "eaten") return [9, 7];
+    if (SCHEDULE[modeIndex][0] === "scatter") return g.corner;
+    const p = player, pd = p.moving ? p.dir : {x:0,y:0};
+    switch (g.i) {
+      case 0: return [p.c, p.r];
+      case 1: return [p.c + pd.x * 4, p.r + pd.y * 4];
+      case 2: { const ax = p.c + pd.x * 2, ay = p.r + pd.y * 2, b = ghosts[0]; return [ax * 2 - b.c, ay * 2 - b.r]; }
+      default: { const d = (g.c - p.c) ** 2 + (g.r - p.r) ** 2; return d > 64 ? [p.c, p.r] : g.corner; }
+    }
+  }
+
+  function chooseDir(g){
+    const all = [UP, LEFT, DOWN, RIGHT];
+    const can = d => ghostCan(g, g.c + d.x, g.r + d.y);
+    let opts = all.filter(d => !opposite(d, g.dir) && can(d));
+    if (!opts.length) opts = all.filter(can);
+    if (!opts.length) return g.dir;
+    if (g.state === "frightened") return opts[Math.floor(Math.random() * opts.length)];
+    const [tx, ty] = target(g);
+    let bestD = opts[0], bestDist = Infinity;
+    for (const d of opts) {
+      const dist = (g.c + d.x - tx) ** 2 + (g.r + d.y - ty) ** 2;
+      if (dist < bestDist) { bestDist = dist; bestD = d; }
+    }
+    return bestD;
+  }
+
+  function reverseGhost(g){
+    g.c = wrapC(g.c + g.dir.x); g.r += g.dir.y; g.prog = 1 - g.prog; g.dir = {x:-g.dir.x, y:-g.dir.y};
+  }
+
+  function ghostSpeed(g){
+    const base = 6.5 * levelMult();
+    if (g.state === "eaten") return 15;
+    if (g.state === "leaving") return 4;
+    if (g.r === 9 && (g.c < 4 || g.c > 14)) return base * 0.55;
+    if (g.state === "frightened") return 3.9;
+    return base;
+  }
+
+  function updateGhost(g, dt){
+    if (g.state === "house") {
+      if (lifeTime < g.releaseAt) return;
+      g.state = "leaving"; g.prog = 0; g.dir = UP; g.dir = chooseDir(g);
+    }
+    g.prog += ghostSpeed(g) * dt;
+    while (g.prog >= 1) {
+      g.prog -= 1; g.c = wrapC(g.c + g.dir.x); g.r += g.dir.y;
+      if (g.state === "eaten") {
+        if ((g.c === 9 && g.r === 7) || (g.c === 9 && g.r === 8)) { g.dir = DOWN; continue; }
+        if (g.c === 9 && g.r === 9) {
+          g.state = "house"; g.dir = UP; g.prog = 0; g.releaseAt = lifeTime + 1; return;
+        }
+      } else if (g.state === "leaving" && g.c === 9 && g.r === 7) {
+        g.state = frightTimer > 0 ? "active" : "active";
+      }
+      g.dir = chooseDir(g);
+    }
+  }
+
+  function startFright(){
+    frightMax = Math.max(2.5, 7 - (level - 1) * 0.7);
+    frightTimer = frightMax; dipCombo = 0;
+    for (const g of ghosts) {
+      if (g.state === "active") { g.state = "frightened"; reverseGhost(g); }
+    }
+    say("Falafel power! The hummus is scared — go dip your pita.");
+  }
+
+  function addScore(n){
+    score += n; scoreEl.textContent = score;
+    if (score > best) { best = score; bestEl.textContent = best; try { localStorage.setItem("khubz-best", best); } catch (e) {} }
+  }
+
+  function checkCollisions(){
+    const a = pos(player);
+    for (const g of ghosts) {
+      if (g.state !== "active" && g.state !== "frightened") continue;
+      const b = pos(g);
+      if (Math.hypot(a.x - b.x, a.y - b.y) > T * 0.62) continue;
+      if (g.state === "frightened") {
+        g.state = "eaten"; dipCombo++;
+        const pts = 200 * 2 ** (dipCombo - 1);
+        addScore(pts);
+        popups.push({ x:b.x, y:b.y, text:`+${pts} dip!`, t:0 });
+        say(DIP_LINES[g.i]);
+        freeze = 0.45;
+      } else {
+        catcher = g;
+        state = "dying"; stateTimer = 0;
+        say(`${g.name} hummus caught you. You're a sandwich now!`);
+        return;
+      }
+    }
+  }
+
+  /* ---------- flow ---------- */
+  function newGame(){
+    score = 0; lives = 3; level = 1;
+    scoreEl.textContent = 0; levelEl.textContent = 1;
+    resetDots(); resetPositions(); drawLives();
+    overlay.hidden = true;
+    state = "ready"; stateTimer = 1.8;
+    say("Yalla! Eat the olives, dodge the hummus.");
+    canvas.focus?.();
+  }
+
+  function gameOver(){
+    state = "over";
+    ovTitle.textContent = "Fully wrapped!";
+    ovText.textContent = `The hummus rolled you into a sandwich for the last time. Final score: ${score}.`;
+    ovList.hidden = true;
+    startBtn.textContent = "Bake a fresh pita";
+    overlay.hidden = false;
+    startBtn.focus();
+  }
+
+  function togglePause(){
+    if (state === "playing") { state = "paused"; say("Paused — sip some mint tea. Press P to continue."); }
+    else if (state === "paused") { state = "playing"; say("Back to the chase!"); }
+  }
+
+  function update(dt){
+    for (const p of popups) p.t += dt;
+    popups = popups.filter(p => p.t < 1);
+
+    switch (state) {
+      case "ready":
+        stateTimer -= dt;
+        if (stateTimer <= 0) state = "playing";
+        break;
+      case "playing": {
+        if (freeze > 0) { freeze -= dt; break; }
+        lifeTime += dt;
+        if (frightTimer > 0) {
+          frightTimer -= dt;
+          if (frightTimer <= 0) for (const g of ghosts) if (g.state === "frightened") g.state = "active";
+        } else {
+          modeTime += dt;
+          if (modeTime >= SCHEDULE[modeIndex][1]) {
+            modeTime = 0; modeIndex = Math.min(SCHEDULE.length - 1, modeIndex + 1);
+            for (const g of ghosts) if (g.state === "active") reverseGhost(g);
+          }
+        }
+        updatePlayer(dt);
+        checkCollisions();
+        if (state !== "playing") break;
+        for (const g of ghosts) updateGhost(g, dt);
+        checkCollisions();
+        if (state === "playing" && dotsLeft <= 0) {
+          state = "clear"; stateTimer = 2.2;
+          say("Every olive gone! Next table, please.");
+        }
+        break;
+      }
+      case "dying":
+        stateTimer += dt;
+        if (stateTimer > 2.4) {
+          lives--; drawLives();
+          if (lives <= 0) gameOver();
+          else { resetPositions(); state = "ready"; stateTimer = 1.6; say("A fresh pita from the oven. Yalla!"); }
+        }
+        break;
+      case "clear":
+        stateTimer -= dt;
+        if (stateTimer <= 0) {
+          level++; levelEl.textContent = level;
+          resetDots(); resetPositions();
+          state = "ready"; stateTimer = 1.6;
+        }
+        break;
+    }
+  }
+
+  /* ---------- drawing ---------- */
+  const SPOTS = [[0.55,-0.25],[0.35,0.5],[-0.45,0.3],[-0.3,-0.55],[0.05,0.15],[-0.6,-0.1],[0.6,0.6],[0.15,-0.65]];
+
+  function drawPita(c, x, y, s, angle, mouth){
+    const r = s * 0.47;
+    c.save();
+    c.translate(x, y);
+    c.rotate(angle);
+    if (Math.cos(angle) < -0.1) c.scale(1, -1);
+    c.beginPath();
+    if (mouth > 0.02) {
+      c.moveTo(r * 0.25, 0);
+      c.arc(0, 0, r, mouth, Math.PI * 2 - mouth);
+    } else {
+      c.arc(0, 0, r, 0, Math.PI * 2);
+    }
+    c.closePath();
+    const grad = c.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.1, 0, 0, r);
+    grad.addColorStop(0, "#f6d796"); grad.addColorStop(0.7, "#e2b065"); grad.addColorStop(1, "#c98a3e");
+    c.fillStyle = grad; c.fill();
+    c.lineWidth = 1.5; c.strokeStyle = "#8a4f1e"; c.stroke();
+    c.save(); c.clip();
+    c.fillStyle = "rgba(138,79,30,.55)";
+    for (const [sx, sy] of SPOTS) { c.beginPath(); c.ellipse(sx * r, sy * r, r * 0.09, r * 0.06, sx * 2, 0, 7); c.fill(); }
+    c.strokeStyle = "rgba(255,240,200,.6)"; c.lineWidth = 1;
+    c.beginPath(); c.arc(0, 0, r * 0.72, mouth + 0.3, Math.PI * 2 - mouth - 0.3); c.stroke();
+    c.restore();
+    c.fillStyle = "#2a1d15";
+    c.beginPath(); c.arc(r * 0.1, -r * 0.52, r * 0.11, 0, 7); c.fill();
+    c.fillStyle = "#fff";
+    c.beginPath(); c.arc(r * 0.14, -r * 0.56, r * 0.04, 0, 7); c.fill();
+    c.fillStyle = "rgba(196,83,47,.45)";
+    c.beginPath(); c.ellipse(-r * 0.2, -r * 0.25, r * 0.12, r * 0.07, 0, 0, 7); c.fill();
+    c.restore();
+  }
+
+  function drawSandwich(c, x, y, s, p){
+    c.save();
+    c.translate(x, y);
+    c.rotate(-0.35 + Math.sin(p * 20) * 0.04 * (1 - p));
+    const sc = 0.4 + 0.6 * Math.min(1, p * 1.6);
+    c.scale(sc, sc);
+    const w = s * 1.5, h = s * 0.62;
+    c.fillStyle = "#e8cf98";
+    c.beginPath(); c.ellipse(w * 0.48, 0, h * 0.32, h * 0.42, 0, 0, 7); c.fill();
+    c.fillStyle = "#6a9a3a";
+    for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(w * 0.5, -h * 0.3 + i * h * 0.2, h * 0.13, 0, 7); c.fill(); }
+    c.fillStyle = "#c4532f";
+    c.beginPath(); c.arc(w * 0.46, h * 0.18, h * 0.1, 0, 7); c.fill();
+    const g = c.createLinearGradient(0, -h / 2, 0, h / 2);
+    g.addColorStop(0, "#f6d796"); g.addColorStop(1, "#c98a3e");
+    c.fillStyle = g; c.strokeStyle = "#8a4f1e"; c.lineWidth = 1.5;
+    c.beginPath(); c.roundRect(-w / 2, -h / 2, w * 0.95, h, h / 2); c.fill(); c.stroke();
+    c.strokeStyle = "rgba(138,79,30,.6)"; c.lineWidth = 1;
+    for (let i = -2; i <= 2; i++) { c.beginPath(); c.moveTo(i * w * 0.13, -h / 2 + 2); c.lineTo(i * w * 0.13 - h * 0.25, h / 2 - 2); c.stroke(); }
+    c.fillStyle = "#2a1d15";
+    c.beginPath(); c.arc(-w * 0.28, -h * 0.08, h * 0.07, 0, 7); c.arc(-w * 0.14, -h * 0.08, h * 0.07, 0, 7); c.fill();
+    c.strokeStyle = "#2a1d15"; c.lineWidth = 1.2;
+    c.beginPath(); c.arc(-w * 0.21, h * 0.16, h * 0.1, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
+    c.restore();
+  }
+
+  function drawOlive(c, x, y, s){
+    c.fillStyle = "#1d1a17";
+    c.beginPath(); c.ellipse(x, y, s * 0.16, s * 0.115, -0.5, 0, 7); c.fill();
+    c.fillStyle = "rgba(255,255,255,.6)";
+    c.beginPath(); c.ellipse(x - s * 0.05, y - s * 0.04, s * 0.045, s * 0.025, -0.5, 0, 7); c.fill();
+  }
+
+  function drawFalafel(c, x, y, s, time){
+    const r = s * 0.3 * (1 + 0.08 * Math.sin(time * 6));
+    const g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+    g.addColorStop(0, "#c27a35"); g.addColorStop(1, "#6e3a17");
+    c.fillStyle = g;
+    c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+    c.fillStyle = "rgba(60,30,10,.55)";
+    for (let i = 0; i < 6; i++) { const a = i * 1.05 + 0.3; c.beginPath(); c.arc(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.14, 0, 7); c.fill(); }
+    c.fillStyle = "#f6e9c8";
+    [[-0.3,-0.35,0.4],[0.25,-0.1,-0.6],[0,0.35,1.2]].forEach(([dx, dy, a]) => {
+      c.beginPath(); c.ellipse(x + dx * r, y + dy * r, r * 0.13, r * 0.06, a, 0, 7); c.fill();
+    });
+  }
+
+  function drawBowl(c, x, y, s, g, mode, time){
+    const w = s * 0.98, top = y - s * 0.06;
+    const lookX = g.dir ? g.dir.x : 0, lookY = g.dir ? g.dir.y : 0;
+    if (mode !== "eyes") {
+      let hum = g.hummus, bowl = g.bowl;
+      if (mode === "fright") { hum = "#f3ecdc"; bowl = "#9aa7c7"; }
+      if (mode === "flash") { hum = "#fbf6ea"; bowl = "#f0f0f0"; }
+      const wob = mode === "fright" || mode === "flash" ? Math.sin(time * 30) * 1.2 : 0;
+      c.fillStyle = hum;
+      c.beginPath(); c.ellipse(x + wob, top, w * 0.44, s * 0.32, 0, Math.PI, Math.PI * 2); c.fill();
+      c.strokeStyle = "rgba(0,0,0,.15)"; c.lineWidth = 1;
+      c.beginPath(); c.arc(x + wob, top - s * 0.05, w * 0.2, 0.4, Math.PI * 1.7); c.stroke();
+      if (mode === "normal") {
+        c.fillStyle = "rgba(214,170,40,.9)";
+        c.beginPath(); c.ellipse(x + s * 0.03, top - s * 0.11, s * 0.11, s * 0.05, 0, 0, 7); c.fill();
+        c.fillStyle = "#b8321e";
+        [[-0.22,-0.1],[0.2,-0.16],[-0.05,-0.22],[0.3,-0.05]].forEach(([dx, dy]) => { c.beginPath(); c.arc(x + dx * s, top + dy * s, s * 0.025, 0, 7); c.fill(); });
+        c.fillStyle = "#d9b26a";
+        c.beginPath(); c.arc(x - s * 0.12, top - s * 0.18, s * 0.05, 0, 7); c.fill();
+      }
+      c.fillStyle = bowl;
+      c.beginPath();
+      c.moveTo(x - w / 2, top);
+      c.quadraticCurveTo(x - w / 2, y + s * 0.42, x, y + s * 0.42);
+      c.quadraticCurveTo(x + w / 2, y + s * 0.42, x + w / 2, top);
+      c.closePath(); c.fill();
+      c.fillStyle = "rgba(255,255,255,.28)";
+      c.beginPath(); c.ellipse(x, top, w / 2, s * 0.05, 0, 0, 7); c.fill();
+      c.strokeStyle = mode === "normal" ? C.gold : "rgba(0,0,0,.25)"; c.lineWidth = 1;
+      c.beginPath();
+      for (let i = 0; i <= 6; i++) {
+        const px = x - w * 0.36 + i * w * 0.12, py = y + s * 0.3 + (i % 2 ? -s * 0.05 : 0);
+        i ? c.lineTo(px, py) : c.moveTo(px, py);
+      }
+      c.stroke();
+      c.fillStyle = bowl;
+      c.beginPath(); c.ellipse(x, y + s * 0.44, w * 0.2, s * 0.05, 0, 0, 7); c.fill();
+      if (mode !== "normal") {
+        c.fillStyle = "#2a1d15";
+        c.beginPath(); c.arc(x - s * 0.13, y + s * 0.08, s * 0.05, 0, 7); c.arc(x + s * 0.13, y + s * 0.08, s * 0.05, 0, 7); c.fill();
+        c.strokeStyle = "#2a1d15"; c.lineWidth = 1.2;
+        c.beginPath();
+        for (let i = 0; i <= 6; i++) { const px = x - s * 0.18 + i * s * 0.06, py = y + s * 0.22 + (i % 2 ? -s * 0.04 : 0); i ? c.lineTo(px, py) : c.moveTo(px, py); }
+        c.stroke();
+        return;
+      }
+    }
+    const ey = mode === "eyes" ? y : y + s * 0.1;
+    for (const side of [-1, 1]) {
+      const ex = x + side * s * 0.15;
+      c.fillStyle = "#fff";
+      c.beginPath(); c.ellipse(ex, ey, s * 0.1, s * 0.12, 0, 0, 7); c.fill();
+      c.fillStyle = "#1b2a4a";
+      c.beginPath(); c.arc(ex + lookX * s * 0.04, ey + lookY * s * 0.05, s * 0.055, 0, 7); c.fill();
+    }
+  }
+
+  const wallLayer = document.createElement("canvas");
+  wallLayer.width = W * dpr; wallLayer.height = H * dpr;
+  function buildWalls(flash){
+    const w = wallLayer.getContext("2d");
+    w.setTransform(dpr,0,0,dpr,0,0);
+    w.clearRect(0, 0, W, H);
+    const fill = flash ? C.clay : C.cedar;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const ch = MAP[r][c], x = c * T, y = r * T;
+      if (ch === "G" || ch === "-") { w.fillStyle = "#e6d3ab"; w.fillRect(x, y, T, T); }
+      if (!isWallish(ch)) continue;
+      w.fillStyle = fill; w.fillRect(x, y, T, T);
+    }
+    w.strokeStyle = C.gold; w.lineWidth = 1.6; w.lineCap = "round";
+    const wallAt = (c, r) => (c < 0 || c >= COLS || r < 0 || r >= ROWS) ? false : isWallish(MAP[r][c]);
+    const inset = 3;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      if (!isWallish(MAP[r][c])) continue;
+      const x = c * T, y = r * T;
+      w.beginPath();
+      if (!wallAt(c, r - 1)) { w.moveTo(x, y + inset); w.lineTo(x + T, y + inset); }
+      if (!wallAt(c, r + 1)) { w.moveTo(x, y + T - inset); w.lineTo(x + T, y + T - inset); }
+      if (!wallAt(c - 1, r)) { w.moveTo(x + inset, y); w.lineTo(x + inset, y + T); }
+      if (!wallAt(c + 1, r)) { w.moveTo(x + T - inset, y); w.lineTo(x + T - inset, y + T); }
+      w.stroke();
+      if (wallAt(c, r - 1) && wallAt(c, r + 1) && wallAt(c - 1, r) && wallAt(c + 1, r) && (r + c) % 2 === 0) {
+        const cx = x + T / 2, cy = y + T / 2, k = 4;
+        w.fillStyle = "rgba(217,164,65,.55)";
+        w.beginPath(); w.moveTo(cx, cy - k); w.lineTo(cx + k, cy); w.lineTo(cx, cy + k); w.lineTo(cx - k, cy); w.closePath(); w.fill();
+      }
+    }
+    w.fillStyle = C.clay;
+    w.fillRect(9 * T + 2, 8 * T + T / 2 - 2, T - 4, 4);
+  }
+  buildWalls(false);
+  let wallsFlash = false;
+
+  function banner(text, y){
+    ctx.font = "26px Rakkas, serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const m = ctx.measureText(text).width + 24;
+    ctx.fillStyle = "rgba(42,29,21,.85)";
+    ctx.beginPath(); ctx.roundRect(W / 2 - m / 2, y - 17, m, 34, 17); ctx.fill();
+    ctx.fillStyle = C.gold;
+    ctx.fillText(text, W / 2, y + 1);
+  }
+
+  function render(){
+    ctx.fillStyle = C.cream; ctx.fillRect(0, 0, W, H);
+    if (state === "clear") {
+      const f = Math.floor(stateTimer * 5) % 2 === 0;
+      if (f !== wallsFlash) { wallsFlash = f; buildWalls(f); }
+    } else if (wallsFlash) { wallsFlash = false; buildWalls(false); }
+    ctx.drawImage(wallLayer, 0, 0, W, H);
+
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const d = dots[r] && dots[r][c];
+      if (!d) continue;
+      const x = (c + 0.5) * T, y = (r + 0.5) * T;
+      d === "." ? drawOlive(ctx, x, y, T) : drawFalafel(ctx, x, y, T, t);
+    }
+
+    if (state !== "title") {
+      for (const g of ghosts) {
+        if (state === "dying" && stateTimer > 0.6) continue;
+        if (state === "clear") continue;
+        const p = pos(g);
+        let mode = "normal";
+        if (g.state === "eaten") mode = "eyes";
+        else if (g.state === "frightened") mode = frightTimer < 2 && Math.floor(frightTimer * 6) % 2 === 0 ? "flash" : "fright";
+        const bob = g.state === "house" ? Math.sin(t * 5 + g.i) * 2 : Math.sin(t * 9 + g.i) * 0.8;
+        drawBowl(ctx, p.x, p.y + bob, T * 1.02, g, mode, t);
+      }
+
+      const pp = pos(player);
+      if (state === "dying") {
+        const p = stateTimer;
+        if (p < 0.6) {
+          const ang = Math.atan2(player.dir.y, player.dir.x) + p * 14;
+          drawPita(ctx, pp.x, pp.y, T * (1 - p * 0.3), ang, Math.max(0, 0.5 - p));
+        } else {
+          drawSandwich(ctx, pp.x, pp.y, T, (p - 0.6) / 1.2);
+          banner("You're a sandwich!", 11.5 * T);
+        }
+      } else {
+        const mouth = player.moving && state === "playing" ? 0.08 + Math.abs(Math.sin(t * 13)) * 0.5 : 0.3;
+        drawPita(ctx, pp.x, pp.y, T, Math.atan2(player.dir.y, player.dir.x), mouth);
+      }
+    }
+
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (const p of popups) {
+      ctx.globalAlpha = 1 - p.t;
+      ctx.font = "bold 14px Geist, system-ui, sans-serif";
+      ctx.lineWidth = 3; ctx.strokeStyle = C.ink;
+      ctx.strokeText(p.text, p.x, p.y - p.t * 24);
+      ctx.fillStyle = C.gold;
+      ctx.fillText(p.text, p.x, p.y - p.t * 24);
+    }
+    ctx.globalAlpha = 1;
+
+    if (state === "ready") banner("Yalla!", 11.5 * T);
+    if (state === "paused") banner("Paused", 11.5 * T);
+    if (state === "clear") banner("Sahtein!", 11.5 * T);
+  }
+
+  function drawLives(){
+    const ldpr = dpr;
+    livesCanvas.width = 84 * ldpr; livesCanvas.height = 22 * ldpr;
+    livesCanvas.style.width = "84px"; livesCanvas.style.height = "22px";
+    lctx.setTransform(ldpr,0,0,ldpr,0,0);
+    lctx.clearRect(0, 0, 84, 22);
+    for (let i = 0; i < Math.max(0, lives); i++) drawPita(lctx, 11 + i * 24, 11, 20, 0, 0.35);
+    livesCanvas.setAttribute("aria-label", `${lives} pita${lives === 1 ? "" : "s"} left`);
+  }
+
+  function drawIcons(){
+    document.querySelectorAll("canvas[data-icon]").forEach(cv => {
+      const size = cv.width, c = cv.getContext("2d");
+      cv.width = size * dpr; cv.height = size * dpr;
+      cv.style.width = size + "px"; cv.style.height = size + "px";
+      c.setTransform(dpr,0,0,dpr,0,0);
+      const kind = cv.dataset.icon;
+      if (kind === "olive") drawOlive(c, size / 2, size / 2, size * 1.6);
+      else if (kind === "falafel") drawFalafel(c, size / 2, size / 2, size * 1.1, 0);
+      else drawBowl(c, size / 2, size / 2, size * 0.95, { ...GHOSTS[+kind.slice(4)], dir:{x:0,y:0} }, "normal", 0);
+    });
+  }
+
+  /* ---------- input ---------- */
+  function steer(name){
+    const d = DIRS[name];
+    if (!d) return;
+    if (state === "title" || state === "over") return;
+    if (player) player.next = d;
+  }
+
+  const KEYMAP = { ArrowUp:"up", ArrowDown:"down", ArrowLeft:"left", ArrowRight:"right", w:"up", s:"down", a:"left", d:"right", W:"up", S:"down", A:"left", D:"right" };
+  window.addEventListener("keydown", e => {
+    if (KEYMAP[e.key]) { e.preventDefault(); steer(KEYMAP[e.key]); return; }
+    if ((e.key === "p" || e.key === "P") && (state === "playing" || state === "paused")) { togglePause(); return; }
+    if ((e.key === "Enter" || e.key === " ") && (state === "title" || state === "over") && document.activeElement !== startBtn) {
+      e.preventDefault(); newGame();
+    }
+  });
+
+  document.querySelectorAll(".pad button").forEach(b => {
+    b.addEventListener("pointerdown", e => { e.preventDefault(); steer(b.dataset.dir); });
+    b.addEventListener("click", () => steer(b.dataset.dir));
+  });
+
+  let touchStart = null;
+  canvas.addEventListener("touchstart", e => { const p = e.touches[0]; touchStart = { x:p.clientX, y:p.clientY }; }, { passive:true });
+  canvas.addEventListener("touchmove", e => {
+    if (!touchStart) return;
+    const p = e.touches[0], dx = p.clientX - touchStart.x, dy = p.clientY - touchStart.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
+    steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+    touchStart = { x:p.clientX, y:p.clientY };
+  }, { passive:true });
+
+  startBtn.addEventListener("click", newGame);
+  document.addEventListener("visibilitychange", () => { if (document.hidden && state === "playing") togglePause(); });
+
+  /* ---------- boot ---------- */
+  resetDots(); resetPositions(); drawLives(); drawIcons();
+  document.fonts?.ready.then(() => drawIcons());
+  let last = performance.now();
+  function loop(now){
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+    update(dt); render();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
