@@ -5,7 +5,7 @@ Khubz Chase is a Lebanese maze-chase game in the style of Pac-Man, live at https
 ## Layout
 
 - `index.html` holds the whole game: page, CSS, mazes, game logic, canvas drawing and Web Audio sound. There's no build step and there are no dependencies.
-- `audio/` holds the three recorded clips the user supplied: background music, a police siren for when a bowl is close, and chewing for olives. They're MP3s converted with ffmpeg: the music at 112 kbps stereo, the other two at 64 kbps mono.
+- `audio/` holds the three recorded clips the user supplied: background music, a police siren that plays during the chase, and chewing for olives. They're MP3s converted with ffmpeg: the music at 112 kbps stereo, the other two at 64 kbps mono.
 - `docs/GAME-RULES.md` lists every gameplay rule and tuning number. Change it whenever you change a rule or number in the code.
 - `README.md` covers how to play and run the game.
 

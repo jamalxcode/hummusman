@@ -48,7 +48,7 @@ Every rule and number is listed in [docs/GAME-RULES.md](docs/GAME-RULES.md).
 |---|---|
 | `index.html` | The game: page, styles, maze, logic, drawing, sound |
 | `audio/levantine-evening.mp3` | Background music |
-| `audio/police-siren.mp3` | Siren for when a hummus bowl is close |
+| `audio/police-siren.mp3` | Siren that plays while the hummus is chasing you |
 | `audio/chewing.mp3` | Chewing for olives |
 | `docs/GAME-RULES.md` | Every gameplay rule and tuning number, kept in sync with the code |
 | `CLAUDE.md` | Notes for AI coding sessions working on this repo |

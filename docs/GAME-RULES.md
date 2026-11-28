@@ -151,7 +151,7 @@ The bread and a bowl touch when their centres are within 0.62 cell. A scared bow
 Sound starts with your first key press, click or touch. Three recorded clips in `audio/` load at that point. Until they've loaded, or if they can't load (for example when `index.html` is opened straight from disk), synthesised sounds play instead.
 
 - **Background music:** "Levantine Evening" (`audio/levantine-evening.mp3`), looping at volume 0.32. It starts when the first table begins (after the intro tune) and keeps playing through deaths and new tables. It pauses with the game, stops at game over, and starts from the beginning in a new game.
-- **Police siren** (`audio/police-siren.mp3`): plays while a hunting bowl is close. Its volume follows the nearest active bowl: full (0.32) within 2 cells, fading out by 7 cells. Scared, eaten and house bowls don't count, and it's silent whenever you're not playing.
+- **Police siren** (`audio/police-siren.mp3`): loops at volume 0.25 the whole time you're being chased, over the music. It fades out while the bowls are scared (after a falafel), and it's silent whenever you're not playing: ready, paused, dying, table cleared or game over.
 - **Chewing** (`audio/chewing.mp3`): one bite for each olive or falafel, picked at random from the 26 bites in the clip. A new bite starts at most every 0.24 s, so a trail of olives sounds like steady chewing.
 - **Intro:** a synthesised tune in the D hijaz scale when a game starts.
 - **Scared and eyes loops:** a synthesised wobble while the bowls are scared, and a fast high whine while eaten eyes head home. Without the music clip, a synthesised drone also plays during chase, rising in pitch and speed as dots run out.

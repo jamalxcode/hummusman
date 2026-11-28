@@ -370,13 +370,13 @@
         for (let i = 0; i < 6; i++) tone(760 - i * 90, 0.16, { type:"square", vol:0.06, to:420 - i * 60, delay:i * 0.16 });
         tone(140, 0.12, { type:"square", vol:0.07, delay:1.0 }); tone(120, 0.18, { type:"square", vol:0.07, delay:1.15 });
       },
-      // Called every frame. music: should the background music play; chase: 0-1, how close the nearest hunting bowl is.
+      // Called every frame. music: should the background music play; chase: 0 or 1, should the police siren play.
       frame(music, chase, mode, k){
         if (!ac) return;
         if (music === "restart") { stopLoop("music", true); music = false; }
         if (music) { musicOn = loop("music", 0.32); }
         else if (musicOn) { stopLoop("music", false); musicOn = false; }
-        loop("siren", chase * 0.32);
+        loop("siren", chase * 0.25);
         this.siren(mode === "chase" && buffers.music ? "off" : mode, k);
       },
       siren(mode, k){
@@ -740,16 +740,8 @@
 
     let mode = "off";
     if (state === "playing") mode = ghosts.some(g => g.state === "eaten") ? "eyes" : frightTimer > 0 ? "fright" : "chase";
-    // How close is the nearest bowl that's hunting you? Full siren within 2 cells, silent beyond 7.
-    let chase = 0;
-    if (state === "playing" && freeze <= 0) {
-      const a = pos(player);
-      for (const g of ghosts) {
-        if (g.state !== "active") continue;
-        const b = pos(g), d = Math.hypot(wrapDx(a.x - b.x), a.y - b.y) / T;
-        chase = Math.max(chase, Math.min(1, Math.max(0, (7 - d) / 5)));
-      }
-    }
+    // The police siren plays the whole time the bowls are hunting you (not while they're scared).
+    const chase = state === "playing" && frightTimer <= 0 ? 1 : 0;
     if (musicFrom === "restart") { Sound.frame("restart", 0, "off", 0); musicFrom = ""; }
     if (state === "playing") musicFrom = "on";
     const music = musicFrom === "on" && (state === "playing" || state === "ready" || state === "dying" || state === "clear");
