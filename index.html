@@ -256,6 +256,7 @@
   let player, ghosts = [];
   let modeIndex = 0, modeTime = 0, frightTimer = 0, frightMax = 6, dipCombo = 0;
   let popups = [], food = null, elroyWarned = false;
+  let musicFrom = "";   // "" before the first table starts, "on" once it has, "restart" to rewind it for a new game
 
   const cell = (c, r) => (r < 0 || r >= ROWS) ? "#" : MAP[r][(c + COLS) % COLS];
   const wrapC = c => (c + COLS) % COLS;
@@ -272,6 +273,13 @@
   const Sound = (() => {
     let ac = null, master = null, muted = false, munchAlt = false;
     let sOsc = null, sGain = null, lfo = null, lfoGain = null, sirenKey = "";
+    // Recorded clips: background music, a police siren for when a bowl is close, and chewing for olives.
+    // They load after the first tap or key press; until then (or if they fail) the synth sounds stand in.
+    const FILES = { music:"audio/levantine-evening.mp3", siren:"audio/police-siren.mp3", chew:"audio/chewing.mp3" };
+    // where each bite starts in chewing.mp3 (seconds)
+    const BITES = [0.19,0.91,1.53,2.11,2.70,3.07,3.49,3.86,4.44,4.85,5.49,6.04,6.53,6.90,7.34,7.67,8.23,8.87,9.47,10.01,10.68,11.21,11.76,12.33,13.04,13.77];
+    const buffers = {}, loops = {};
+    let loading = false, lastBite = -1, musicOn = false;
     try { muted = localStorage.getItem("khubz-muted") === "1"; } catch (e) {}
 
     function ensure(){
@@ -282,6 +290,41 @@
         master = ac.createGain(); master.gain.value = muted ? 0 : 0.5; master.connect(ac.destination);
       }
       if (ac.state === "suspended") ac.resume();
+      load();
+    }
+    function load(){
+      if (loading || !ac) return;
+      loading = true;
+      for (const [k, url] of Object.entries(FILES)) {
+        fetch(url)
+          .then(r => { if (!r.ok) throw new Error(url); return r.arrayBuffer(); })
+          .then(b => new Promise((res, rej) => ac.decodeAudioData(b, res, rej)))
+          .then(buf => { buffers[k] = buf; })
+          .catch(() => {});
+      }
+    }
+    // A looping clip whose volume follows the game. Returns false until the clip has loaded.
+    function loop(k, vol){
+      const buf = buffers[k];
+      if (!buf) return false;
+      let L = loops[k];
+      if (!L) { L = loops[k] = { gain:ac.createGain(), src:null, vol:-1, offset:0, startedAt:0 }; L.gain.gain.value = 0; L.gain.connect(master); }
+      if (!L.src && vol > 0) {
+        L.src = ac.createBufferSource(); L.src.buffer = buf; L.src.loop = true; L.src.connect(L.gain);
+        L.src.start(0, L.offset % buf.duration); L.startedAt = ac.currentTime - L.offset;
+      }
+      if (Math.abs(vol - L.vol) > 0.01) { L.vol = vol; L.gain.gain.setTargetAtTime(vol, ac.currentTime, 0.12); }
+      return true;
+    }
+    // Stop a loop but remember where it was, so it resumes from the same spot.
+    function stopLoop(k, rewind){
+      const L = loops[k];
+      if (!L) return;
+      if (L.src) {
+        L.offset = rewind ? 0 : (ac.currentTime - L.startedAt) % L.src.buffer.duration;
+        L.gain.gain.setTargetAtTime(0, ac.currentTime, 0.08);
+        L.src.stop(ac.currentTime + 0.4); L.src = null; L.vol = 0;
+      } else if (rewind) L.offset = 0;
     }
     function tone(freq, dur, { type = "square", vol = 0.08, to = 0, delay = 0 } = {}){
       if (!ac || muted) return;
@@ -307,7 +350,17 @@
         melody([0,1,4,5,7,5,4,1,0,4,7,12], 0.13, { type:"square", vol:0.06 });
         [0,0,7,0].forEach((s, i) => tone(note(s - 12), 0.35, { type:"triangle", vol:0.12, delay:i * 0.39 }));
       },
-      munch(){ munchAlt = !munchAlt; munchAlt ? tone(480, 0.07, { type:"triangle", vol:0.1, to:260 }) : tone(260, 0.07, { type:"triangle", vol:0.1, to:480 }); },
+      munch(){
+        if (buffers.chew) {
+          if (!ac || muted || ac.currentTime - lastBite < 0.24) return;   // one bite at a time
+          lastBite = ac.currentTime;
+          const src = ac.createBufferSource(), g = ac.createGain(), at = BITES[Math.floor(Math.random() * BITES.length)];
+          src.buffer = buffers.chew; g.gain.value = 0.9;
+          g.gain.setTargetAtTime(0, ac.currentTime + 0.26, 0.03);
+          src.connect(g); g.connect(master); src.start(0, at, 0.4);
+          return;
+        }
+        munchAlt = !munchAlt; munchAlt ? tone(480, 0.07, { type:"triangle", vol:0.1, to:260 }) : tone(260, 0.07, { type:"triangle", vol:0.1, to:480 }); },
       falafel(){ tone(220, 0.3, { type:"sawtooth", vol:0.05, to:880 }); },
       dip(){ tone(180, 0.35, { type:"square", vol:0.06, to:1400 }); },
       food(){ melody([12,19,24], 0.07, { type:"triangle", vol:0.12 }); },
@@ -316,6 +369,15 @@
       death(){
         for (let i = 0; i < 6; i++) tone(760 - i * 90, 0.16, { type:"square", vol:0.06, to:420 - i * 60, delay:i * 0.16 });
         tone(140, 0.12, { type:"square", vol:0.07, delay:1.0 }); tone(120, 0.18, { type:"square", vol:0.07, delay:1.15 });
+      },
+      // Called every frame. music: should the background music play; chase: 0-1, how close the nearest hunting bowl is.
+      frame(music, chase, mode, k){
+        if (!ac) return;
+        if (music === "restart") { stopLoop("music", true); music = false; }
+        if (music) { musicOn = loop("music", 0.32); }
+        else if (musicOn) { stopLoop("music", false); musicOn = false; }
+        loop("siren", chase * 0.32);
+        this.siren(mode === "chase" && buffers.music ? "off" : mode, k);
       },
       siren(mode, k){
         if (!ac) return;
@@ -598,6 +660,7 @@
     score = 0; lives = 3; level = 1; extraGiven = false; afterDeath = false;
     scoreEl.textContent = 0; levelEl.textContent = 1;
     resetDots(); resetPositions(); drawLives();
+    musicFrom = "restart";
     overlay.hidden = true;
     state = "ready"; stateTimer = 2.1;
     Sound.intro();
@@ -677,7 +740,20 @@
 
     let mode = "off";
     if (state === "playing") mode = ghosts.some(g => g.state === "eaten") ? "eyes" : frightTimer > 0 ? "fright" : "chase";
-    Sound.siren(mode, totalDots ? 1 - dotsLeft / totalDots : 0);
+    // How close is the nearest bowl that's hunting you? Full siren within 2 cells, silent beyond 7.
+    let chase = 0;
+    if (state === "playing" && freeze <= 0) {
+      const a = pos(player);
+      for (const g of ghosts) {
+        if (g.state !== "active") continue;
+        const b = pos(g), d = Math.hypot(wrapDx(a.x - b.x), a.y - b.y) / T;
+        chase = Math.max(chase, Math.min(1, Math.max(0, (7 - d) / 5)));
+      }
+    }
+    if (musicFrom === "restart") { Sound.frame("restart", 0, "off", 0); musicFrom = ""; }
+    if (state === "playing") musicFrom = "on";
+    const music = musicFrom === "on" && (state === "playing" || state === "ready" || state === "dying" || state === "clear");
+    Sound.frame(music, chase, mode, totalDots ? 1 - dotsLeft / totalDots : 0);
     syncPauseBtn();
   }
 

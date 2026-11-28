@@ -2,11 +2,11 @@
 
 A Lebanese maze-chase game for the browser. Roll your Lebanese bread through the souk, munch the olives, grab a falafel to scare the hummus bowls, and snack on manakish, kibbeh and baklava along the way. Get caught by the hummus and you're a sandwich.
 
-The whole game is one file, `index.html`, with no build step and no dependencies. It uses plain HTML, CSS and canvas JavaScript, and makes its sounds with Web Audio, so there are no sound files.
+The game is one file, `index.html`, plus three sound clips in `audio/`. There's no build step and there are no dependencies. It uses plain HTML, CSS and canvas JavaScript. The music, police siren and chewing come from the clips, and the other sound effects are synthesised with Web Audio.
 
 ## Play
 
-Open `index.html` in a browser, or serve the folder:
+Serve the folder (the music and recorded sounds only load over HTTP; opened straight from disk, the game falls back to synthesised sounds):
 
 ```bash
 python3 -m http.server 8000
@@ -47,6 +47,9 @@ Every rule and number is listed in [docs/GAME-RULES.md](docs/GAME-RULES.md).
 | Path | What it is |
 |---|---|
 | `index.html` | The game: page, styles, maze, logic, drawing, sound |
+| `audio/levantine-evening.mp3` | Background music |
+| `audio/police-siren.mp3` | Siren for when a hummus bowl is close |
+| `audio/chewing.mp3` | Chewing for olives |
 | `docs/GAME-RULES.md` | Every gameplay rule and tuning number, kept in sync with the code |
 | `CLAUDE.md` | Notes for AI coding sessions working on this repo |
 

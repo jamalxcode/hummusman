@@ -148,11 +148,13 @@ The bread and a bowl touch when their centres are within 0.62 cell. A scared bow
 
 ## Sound
 
-All sound is made with Web Audio when you first press a key, click or touch, so there are no files.
+Sound starts with your first key press, click or touch. Three recorded clips in `audio/` load at that point. Until they've loaded, or if they can't load (for example when `index.html` is opened straight from disk), synthesised sounds play instead.
 
-- **Intro:** a tune in the D hijaz scale when a game starts.
-- **Munch:** two alternating notes for each olive.
-- **Background:** a siren that rises in pitch and speed as dots run out. It switches to a wobble while the bowls are scared, and to a fast high whine while eaten eyes head home. It stops whenever you're not playing.
+- **Background music:** "Levantine Evening" (`audio/levantine-evening.mp3`), looping at volume 0.32. It starts when the first table begins (after the intro tune) and keeps playing through deaths and new tables. It pauses with the game, stops at game over, and starts from the beginning in a new game.
+- **Police siren** (`audio/police-siren.mp3`): plays while a hunting bowl is close. Its volume follows the nearest active bowl: full (0.32) within 2 cells, fading out by 7 cells. Scared, eaten and house bowls don't count, and it's silent whenever you're not playing.
+- **Chewing** (`audio/chewing.mp3`): one bite for each olive or falafel, picked at random from the 26 bites in the clip. A new bite starts at most every 0.24 s, so a trail of olives sounds like steady chewing.
+- **Intro:** a synthesised tune in the D hijaz scale when a game starts.
+- **Scared and eyes loops:** a synthesised wobble while the bowls are scared, and a fast high whine while eaten eyes head home. Without the music clip, a synthesised drone also plays during chase, rising in pitch and speed as dots run out.
 - **Events:** a falafel sweep, a dip zap, a food arpeggio, an extra-bread fanfare, a table-cleared run and a falling death tune.
 - **Mute:** the M key or the speaker button. The choice is saved as `khubz-muted`.
 
