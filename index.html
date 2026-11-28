@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Khubz Chase — a Lebanese maze munch</title>
-<meta name="description" content="Roll your pita through the souk, munch the olives, grab falafel to scare the hummus bowls, and snack on manakish, kibbeh and baklava. A free maze-chase game in the browser.">
+<meta name="description" content="Roll your Lebanese bread through the souk, munch the olives, grab falafel to scare the hummus bowls, and snack on manakish, kibbeh and baklava. A free maze-chase game in the browser.">
 <meta name="theme-color" content="#2a1d15">
 <meta property="og:title" content="Khubz Chase — a Lebanese maze munch">
 <meta property="og:description" content="Munch the olives, dodge the hummus, and don't become a sandwich.">
@@ -78,20 +78,20 @@
 <main class="wrap">
   <header>
     <h1>Khubz Chase <span class="ar" lang="ar" dir="rtl">مطاردة الخبز</span></h1>
-    <p>Roll your pita through the souk, munch the olives, and don&apos;t let the hummus turn you into a sandwich.</p>
+    <p>Roll your Lebanese bread through the souk, munch the olives, and don&apos;t let the hummus turn you into a sandwich.</p>
   </header>
 
   <section class="hud" aria-label="Scoreboard">
     <div class="stat"><span>Score</span><strong id="score">0</strong></div>
     <div class="stat"><span>Best</span><strong id="best">0</strong></div>
     <div class="stat"><span>Table</span><strong id="level">1</strong></div>
-    <div class="stat"><span>Pitas</span><canvas id="lives" width="62" height="20" aria-label="Lives" role="img"></canvas></div>
+    <div class="stat"><span>Breads</span><canvas id="lives" width="62" height="20" aria-label="Lives" role="img"></canvas></div>
   </section>
 
   <div class="board">
-    <canvas id="game" role="img" aria-label="Maze game board. Use arrow keys or WASD to steer the pita."></canvas>
+    <canvas id="game" role="img" aria-label="Maze game board. Use arrow keys or WASD to steer the Lebanese bread."></canvas>
     <div class="overlay" id="overlay">
-      <h2 id="ovTitle">Yalla, roll the pita!</h2>
+      <h2 id="ovTitle">Yalla, roll the bread!</h2>
       <p id="ovText">Eat every black olive. Grab a falafel and the hummus bowls get scared — that&apos;s your moment to dip.</p>
       <ul id="ovList">
         <li><canvas data-icon="olive" width="24" height="24" aria-hidden="true"></canvas> Olive — 10 pts</li>
@@ -122,35 +122,87 @@
     <div><canvas data-icon="bowl2" width="32" height="32" aria-hidden="true"></canvas><span><strong>Avocado</strong> — sneaky flanker</span></div>
     <div><canvas data-icon="bowl3" width="32" height="32" aria-hidden="true"></canvas><span><strong>Harra</strong> — hot-headed, then shy</span></div>
   </section>
-  <p class="help">Swipe on the board or use the pad on touch screens. Extra pita at 10,000 points.</p>
+  <p class="help">Swipe anywhere or use the pad on touch screens. Extra Lebanese bread at 10,000 points.</p>
 </main>
 
 <script>
 (() => {
-  const LEFT_HALF = [
-    "##########",
-    "#o...#....",
-    "#.##.#.##.",
-    "#.........",
-    "#.##.####.",
-    "#....#....",
-    "####.#.###",
-    "XXX#.#... ",
-    "####.#.##-",
-    "    ...#GG",
-    "####.#.###",
-    "XXX#.#... ",
-    "####.#.###",
-    "#........#",
-    "#.##.###.#",
-    "#o.#.....P",
-    "##.#.#.###",
-    "#....#....",
-    "#.######.#",
-    "#.........",
-    "##########",
+  // Each maze is the left half (10 columns); columns 0-8 are mirrored to make the right side.
+  // Rows 6-12 (tunnel, hummus house, food spot) and the start cell (9,15) are the same in every maze.
+  const MAZES = [
+    { name:"Hamra Street", left:[
+      "##########",
+      "#o...#....",
+      "#.##.#.##.",
+      "#.........",
+      "#.##.####.",
+      "#....#....",
+      "####.#.###",
+      "XXX#.#... ",
+      "####.#.##-",
+      "    ...#GG",
+      "####.#.###",
+      "XXX#.#... ",
+      "####.#.###",
+      "#........#",
+      "#.##.###.#",
+      "#o.#.....P",
+      "##.#.#.###",
+      "#....#....",
+      "#.######.#",
+      "#.........",
+      "##########",
+    ]},
+    { name:"Byblos Souk", left:[
+      "##########",
+      "#....#....",
+      "#o##.#.##.",
+      "#.##......",
+      "#....##.##",
+      "####....##",
+      "####.#.###",
+      "XXX#.#... ",
+      "####.#.##-",
+      "    ...#GG",
+      "####.#.###",
+      "XXX#.#... ",
+      "####.#.###",
+      "#....#....",
+      "#o##.#.#.#",
+      "#....#...P",
+      "#.##.#.###",
+      "#.##......",
+      "#.##.####.",
+      "#.........",
+      "##########",
+    ]},
+    { name:"The Cedars", left:[
+      "##########",
+      "#o.......#",
+      "#.##.###.#",
+      "#.##.###.#",
+      "#.........",
+      "####.#.###",
+      "####.#.###",
+      "XXX#.#... ",
+      "####.#.##-",
+      "    ...#GG",
+      "####.#.###",
+      "XXX#.#... ",
+      "####.#.###",
+      "#.........",
+      "#.##.#.##.",
+      "#o.#.#...P",
+      "##.#.#.###",
+      "#.........",
+      "#.##.#.##.",
+      "#....#....",
+      "##########",
+    ]},
   ];
-  const MAP = LEFT_HALF.map(l => l + l.slice(0, 9).split("").reverse().join(""));
+  const buildMap = m => m.left.map(l => l + l.slice(0, 9).split("").reverse().join(""));
+  const mazeFor = lv => MAZES[Math.floor((lv - 1) / 2) % MAZES.length];   // a new maze every 2 tables
+  let MAP = buildMap(MAZES[0]);
   const COLS = MAP[0].length, ROWS = MAP.length, T = 24, W = COLS * T, H = ROWS * T;
   const C = { cream:"#f4e7cb", gold:"#d9a441", clay:"#c4532f", cedar:"#24533a", ink:"#2a1d15" };
 
@@ -314,6 +366,9 @@
 
   /* ---------- setup ---------- */
   function resetDots(){
+    const maze = mazeFor(level);
+    MAP = buildMap(maze);
+    wallsFlash = false; buildWalls(false);
     dotsLeft = 0;
     dots = MAP.map(row => row.split("").map(ch => {
       if (ch === "." || ch === "o") { dotsLeft++; return ch; }
@@ -494,7 +549,7 @@
       g.dipped = false;
       if (g.state === "active") { g.state = "frightened"; reverseGhost(g); }
     }
-    say("Falafel power! The hummus is scared — go dip your pita.");
+    say("Falafel power! The hummus is scared — go dip your bread.");
   }
 
   function addScore(n){
@@ -502,7 +557,7 @@
     if (score > best) { best = score; bestEl.textContent = best; try { localStorage.setItem("khubz-best", best); } catch (e) {} }
     if (!extraGiven && score >= EXTRA_LIFE_AT) {
       extraGiven = true; lives++; drawLives(); Sound.extra();
-      say("Fresh from the oven: an extra pita!");
+      say("Fresh from the oven: an extra Lebanese bread!");
     }
   }
 
@@ -554,7 +609,7 @@
     ovTitle.textContent = "Fully wrapped!";
     ovText.textContent = `The hummus rolled you into a sandwich for the last time. Final score: ${score}.`;
     ovList.hidden = true;
-    startBtn.textContent = "Bake a fresh pita";
+    startBtn.textContent = "Bake fresh Lebanese bread";
     overlay.hidden = false;
     startBtn.focus();
   }
@@ -606,7 +661,7 @@
         if (stateTimer > 2.4) {
           lives--; drawLives();
           if (lives <= 0) gameOver();
-          else { afterDeath = true; resetPositions(); state = "ready"; stateTimer = 1.6; say("A fresh pita from the oven. Yalla!"); }
+          else { afterDeath = true; resetPositions(); state = "ready"; stateTimer = 1.6; say("A fresh Lebanese bread from the oven. Yalla!"); }
         }
         break;
       case "clear":
@@ -615,6 +670,7 @@
           level++; levelEl.textContent = level; afterDeath = false;
           resetDots(); resetPositions();
           state = "ready"; stateTimer = 1.6;
+          say(`Table ${level}: ${mazeFor(level).name}.`);
         }
         break;
     }
@@ -628,7 +684,7 @@
   /* ---------- drawing ---------- */
   const SPOTS = [[0.55,-0.25],[0.35,0.5],[-0.45,0.3],[-0.3,-0.55],[0.05,0.15],[-0.6,-0.1],[0.6,0.6],[0.15,-0.65]];
 
-  function drawPita(c, x, y, s, angle, mouth){
+  function drawBread(c, x, y, s, angle, mouth){
     const r = s * 0.47;
     c.save();
     c.translate(x, y);
@@ -942,14 +998,14 @@
         const p = stateTimer;
         if (p < 0.6) {
           const ang = Math.atan2(player.dir.y, player.dir.x) + p * 14;
-          drawPita(ctx, pp.x, pp.y, T * (1 - p * 0.3), ang, Math.max(0, 0.5 - p));
+          drawBread(ctx, pp.x, pp.y, T * (1 - p * 0.3), ang, Math.max(0, 0.5 - p));
         } else {
           drawSandwich(ctx, pp.x, pp.y, T, (p - 0.6) / 1.2);
           banner("You're a sandwich!", 11.5 * T);
         }
       } else {
         const mouth = player.moving && state === "playing" ? 0.08 + Math.abs(Math.sin(t * 13)) * 0.5 : 0.3;
-        wrapDraw(pp.x, x => drawPita(ctx, x, pp.y, T, Math.atan2(player.dir.y, player.dir.x), mouth));
+        wrapDraw(pp.x, x => drawBread(ctx, x, pp.y, T, Math.atan2(player.dir.y, player.dir.x), mouth));
       }
     }
 
@@ -975,8 +1031,8 @@
     livesCanvas.style.width = w + "px"; livesCanvas.style.height = h + "px";
     lctx.setTransform(dpr,0,0,dpr,0,0);
     lctx.clearRect(0, 0, w, h);
-    for (let i = 0; i < n; i++) drawPita(lctx, 10 + i * 20, 10, 18, 0, 0.35);
-    livesCanvas.setAttribute("aria-label", `${lives} pita${lives === 1 ? "" : "s"} left`);
+    for (let i = 0; i < n; i++) drawBread(lctx, 10 + i * 20, 10, 18, 0, 0.35);
+    livesCanvas.setAttribute("aria-label", `${lives} Lebanese bread${lives === 1 ? "" : "s"} left`);
   }
 
   function drawIcons(){
@@ -1018,15 +1074,23 @@
     b.addEventListener("click", () => steer(b.dataset.dir));
   });
 
+  // Swipe anywhere on the page to steer. While a table is being played the page doesn't scroll,
+  // so swipes steer instead; buttons and the pad keep their normal taps.
   let touchStart = null;
-  canvas.addEventListener("touchstart", e => { Sound.ensure(); const p = e.touches[0]; touchStart = { x:p.clientX, y:p.clientY }; }, { passive:true });
-  canvas.addEventListener("touchmove", e => {
-    if (!touchStart) return;
+  const steering = () => state === "playing" || state === "ready";
+  document.addEventListener("touchstart", e => {
+    Sound.ensure();
+    if (e.target.closest("button")) { touchStart = null; return; }
+    const p = e.touches[0]; touchStart = { x:p.clientX, y:p.clientY };
+  }, { passive:true });
+  document.addEventListener("touchmove", e => {
+    if (!touchStart || !steering()) return;
+    e.preventDefault();
     const p = e.touches[0], dx = p.clientX - touchStart.x, dy = p.clientY - touchStart.y;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
     steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
     touchStart = { x:p.clientX, y:p.clientY };
-  }, { passive:true });
+  }, { passive:false });
 
   startBtn.addEventListener("click", newGame);
   pauseBtn.addEventListener("click", togglePause);

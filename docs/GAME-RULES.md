@@ -4,7 +4,16 @@ Every gameplay rule and tuning number in `index.html`. When you change one in th
 
 ## Maze
 
-- The maze is defined by `LEFT_HALF`, which holds 10 columns. Columns 0–8 are mirrored to build the right side, and column 9 is the centre line.
+- There are three mazes in `MAZES`. They take turns every 2 tables: tables 1–2, 7–8 and so on use the first, 3–4 the second, 5–6 the third (`mazeFor`). The ticker names the maze when a new table starts.
+
+  | Maze | Olives | Falafel | Dots |
+  |---|---|---|---|
+  | Hamra Street | 171 | 4 | 175 |
+  | Byblos Souk | 165 | 4 | 169 |
+  | The Cedars | 164 | 4 | 168 |
+
+- Each maze is stored as its left half, 10 columns wide. Columns 0–8 are mirrored to build the right side, and column 9 is the centre line.
+- Rows 6–12 (the tunnel, the hummus house and the food spot) and the start cell are the same in every maze, because the rules below use those positions. A new maze should have no dead ends, no 2 × 2 open squares, and every dot reachable.
 - Map characters:
 
   | Character | Meaning |
@@ -14,13 +23,13 @@ Every gameplay rule and tuning number in `index.html`. When you change one in th
   | `.` | Olive |
   | `o` | Falafel |
   | space | Open floor, no olive |
-  | `P` | Pita start |
+  | `P` | Bread start |
   | `-` | House door |
   | `G` | House floor |
 
 - Row 9 is the tunnel. Leaving one side brings you in on the other. Everything drawn in the tunnel appears on both edges, and catches work across the gap.
-- Each table has 171 olives and 4 falafel, so 175 dots. There are no olives on the first bowl's start cell (9,7) or the food cell (9,11).
-- The pita starts at (9,15). Classic starts at (9,7), above the door. Beetroot, Avocado and Harra start inside the house at (9,9), (8,9) and (10,9).
+- There are no olives on the first bowl's start cell (9,7) or the food cell (9,11).
+- The Lebanese bread starts at (9,15). Classic starts at (9,7), above the door. Beetroot, Avocado and Harra start inside the house at (9,9), (8,9) and (10,9).
 
 ## Scoring
 
@@ -31,15 +40,15 @@ Every gameplay rule and tuning number in `index.html`. When you change one in th
 | Scared bowl | 200, 400, 800, 1,600 within one falafel |
 | Bonus food | see below |
 
-- **Extra pita:** one, at 10,000 points (`EXTRA_LIFE_AT`).
+- **Extra Lebanese bread:** one, at 10,000 points (`EXTRA_LIFE_AT`).
 - **Best score:** saved in `localStorage` as `khubz-best`.
 
 ## Lives and flow
 
-1. You start with 3 pitas. The scoreboard shows every pita you have, up to 6.
+1. You start with 3 Lebanese breads. The scoreboard shows every bread you have, up to 6.
 2. **Ready:** "Yalla!" shows for 2.1 s at the start of a game (while the intro tune plays) and 1.6 s after a death or a new table.
-3. **Caught:** a 2.4 s death sequence, in which the pita spins and turns into a sandwich, then you lose a life. When you have none left, the game ends.
-4. **Table cleared:** the walls flash and "Sahtein!" shows for 2.2 s. Then the table number goes up, the olives come back, and everyone returns to their start.
+3. **Caught:** a 2.4 s death sequence, in which the bread spins and turns into a sandwich, then you lose a life. When you have none left, the game ends.
+4. **Table cleared:** the walls flash and "Sahtein!" shows for 2.2 s. Then the table number goes up, the olives come back (in the next maze when it's time for a new one), and everyone returns to their start.
 
 ## Player
 
@@ -48,7 +57,7 @@ Every gameplay rule and tuning number in `index.html`. When you change one in th
 - **Falafel boost:** × 1.1 while the bowls are scared.
 - **Turns are buffered.** The last direction you pressed is kept until it can be taken.
 - **Reversing is instant,** even in the middle of a cell.
-- **Cornering:** a turn can be taken up to 0.35 cell early or late (`TURN_WINDOW`). The pita then glides diagonally into the new lane.
+- **Cornering:** a turn can be taken up to 0.35 cell early or late (`TURN_WINDOW`). The bread then glides diagonally into the new lane.
 
 ## Hummus bowls
 
@@ -74,10 +83,10 @@ Every gameplay rule and tuning number in `index.html`. When you change one in th
 
 | Bowl | Chase target | Scatter corner |
 |---|---|---|
-| Classic | The pita's cell | Top right |
-| Beetroot | 4 cells ahead of the pita | Top left |
-| Avocado | The point 2 cells ahead of the pita, doubled away from Classic | Bottom right |
-| Harra | The pita while more than 8 cells away, otherwise its corner | Bottom left |
+| Classic | The bread's cell | Top right |
+| Beetroot | 4 cells ahead of the bread | Top left |
+| Avocado | The point 2 cells ahead of the bread, doubled away from Classic | Bottom right |
+| Harra | The bread while more than 8 cells away, otherwise its corner | Bottom left |
 
 Bowls leaving the house, or eaten bowls heading home, target (9,7), just above the door.
 
@@ -116,7 +125,7 @@ Bowls leaving the house, or eaten bowls heading home, target (9,7), just above t
 
 ### Catching
 
-The pita and a bowl touch when their centres are within 0.62 cell. A scared bowl gets eaten, and an active bowl turns you into a sandwich. Bowls in the house, leaving it, or eaten can't touch you.
+The bread and a bowl touch when their centres are within 0.62 cell. A scared bowl gets eaten, and an active bowl turns you into a sandwich. Bowls in the house, leaving it, or eaten can't touch you.
 
 ## Bonus food
 
@@ -144,12 +153,12 @@ All sound is made with Web Audio when you first press a key, click or touch, so 
 - **Intro:** a tune in the D hijaz scale when a game starts.
 - **Munch:** two alternating notes for each olive.
 - **Background:** a siren that rises in pitch and speed as dots run out. It switches to a wobble while the bowls are scared, and to a fast high whine while eaten eyes head home. It stops whenever you're not playing.
-- **Events:** a falafel sweep, a dip zap, a food arpeggio, an extra-pita fanfare, a table-cleared run and a falling death tune.
+- **Events:** a falafel sweep, a dip zap, a food arpeggio, an extra-bread fanfare, a table-cleared run and a falling death tune.
 - **Mute:** the M key or the speaker button. The choice is saved as `khubz-muted`.
 
 ## Controls
 
-- **Steer:** arrow keys or WASD, a swipe of at least 18 px on the board, or the on-screen pad. The pad only shows on touch devices.
+- **Steer:** arrow keys or WASD, a swipe of at least 18 px anywhere on the page (the page doesn't scroll while a table is being played; buttons still tap normally), or the on-screen pad. The pad only shows on touch devices.
 - **Pause:** P or the pause button, available while playing. Switching tabs pauses the game automatically.
 - **Start:** Enter or Space starts a game from the title or game-over screen.
 - **Frame time:** each frame counts as at most 0.05 s, so a slow frame can't make anyone jump through walls.
